@@ -2,7 +2,7 @@ services:
   backend:
     build: ./backend
     environment:
-      - RAY_ADDRESS=ENV_RAY_ADDRESS
+      - RAY_ADDRESS=${RAY_ADDRESS}
     ports:
       - "8000:8000"
     restart: always
