@@ -1,0 +1,18 @@
+services:
+  backend:
+    build: ./backend
+    environment:
+      - RAY_ADDRESS=http://10.10.1.98:8265
+    ports:
+      - "8000:8000"
+    restart: always
+
+
+  frontend:
+    build: 
+      context: ./frontend
+    ports:
+      - "80:3000" # Mappt Port 80 am Host auf Port 3000 im Container
+    depends_on:
+      - backend
+    restart: unless-stopped

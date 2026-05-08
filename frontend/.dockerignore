@@ -1,0 +1,5 @@
+finflow-frontend/node_modules
+finflow-frontend/.svelte-kit
+finflow-frontend/build
+.git
+.DS_Store
