@@ -1,6 +1,15 @@
 """
-Exploration job: describes obis_structured and gfw_clean schemas and sample data.
+FinFlow Metadata Discovery Job
+===============================
+Runs inside a Ray worker on startup.  Walks the shared data filesystem,
+describes the parquet schemas for both datasets, and prints a JSON summary
+to stdout which main.py captures and returns from the /api/explore endpoint.
+
+This job is run once when the frontend first loads, not per user query.
+Its output helps the UI know which layers and year ranges are available
+without hard-coding that information in the frontend.
 """
+
 import os
 import json
 import duckdb
@@ -8,7 +17,15 @@ import duckdb
 DATA_BASE = "/mnt/shared_data/finflow"
 con = duckdb.connect()
 
-def list_dir(path, depth=2, max_per_dir=15):
+
+def list_dir(path: str, depth: int = 2, max_per_dir: int = 15) -> dict:
+    """
+    Recursively lists a directory up to `depth` levels deep.
+
+    Returns a nested dict where keys are file/directory names and values are
+    either "file" (leaf) or a nested dict (subdirectory).  Limits entries
+    per directory to `max_per_dir` to keep output manageable on large trees.
+    """
     result = {}
     try:
         entries = sorted(os.listdir(path))
@@ -24,10 +41,21 @@ def list_dir(path, depth=2, max_per_dir=15):
         result["_error"] = str(ex)
     return result
 
-def describe_parquet(glob_path, sample_file=None):
+
+def describe_parquet(glob_path: str, sample_file: str | None = None) -> dict:
+    """
+    Returns the schema and a small sample of rows from a parquet dataset.
+
+    Locates the first parquet file under `glob_path` unless `sample_file` is
+    provided explicitly.  Uses DuckDB DESCRIBE to extract column names and
+    types, and fetches up to 3 sample rows for quick sanity-checking.
+
+    Non-serialisable column values (e.g. timestamps, decimals) are cast to
+    str so the result is always JSON-safe.
+    """
     try:
         if sample_file is None:
-            # Find first parquet
+            # Walk the directory tree to find any parquet file for the schema read.
             for root, dirs, files in os.walk(os.path.dirname(glob_path.split("*")[0])):
                 for f in files:
                     if f.endswith(".parquet"):
@@ -61,21 +89,24 @@ def describe_parquet(glob_path, sample_file=None):
     except Exception as e:
         return {"error": str(e)}
 
-# Full directory listing of finflow
+
+# ── Discovery ─────────────────────────────────────────────────────────────────
+
+# Top-level directory listing (1 level deep) for a filesystem overview.
 finflow_contents = list_dir(DATA_BASE, depth=1, max_per_dir=30)
 
 result = {
     "finflow_contents": finflow_contents,
 }
 
-# Describe obis_structured if it exists
+# Describe the OBIS structured dataset if the directory exists.
 obis_structured = os.path.join(DATA_BASE, "obis_structured")
 if os.path.isdir(obis_structured):
     layers = sorted(os.listdir(obis_structured))[:5]
     result["obis_structured_layers_sample"] = layers
     result["obis_structured_tree"] = list_dir(obis_structured, depth=2, max_per_dir=5)
 
-    # Pick one parquet to describe
+    # Describe schema from the first available layer.
     for layer in layers:
         layer_path = os.path.join(obis_structured, layer)
         if os.path.isdir(layer_path):
@@ -84,7 +115,7 @@ if os.path.isdir(obis_structured):
 else:
     result["obis_structured"] = "NOT FOUND"
 
-# Describe gfw_clean
+# Describe the GFW fishing effort dataset.
 gfw_clean = os.path.join(DATA_BASE, "gfw_clean")
 if os.path.isdir(gfw_clean):
     files = [f for f in os.listdir(gfw_clean) if f.endswith(".parquet")]

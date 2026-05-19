@@ -26,6 +26,7 @@
 		"@deck.gl/mapbox": "^9.2.11",
 		"apache-arrow": "^21.1.0",
 		"deck.gl": "^9.2.11",
+		"h3-js": "^4.4.0",
 		"maplibre-gl": "^5.21.1"
 	}
 }

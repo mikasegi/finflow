@@ -1,7 +1,25 @@
 <script lang="ts">
+    /**
+     * Timeline — dual-range year and month filter controls.
+     *
+     * Renders two range tracks, each with two overlapping <input type="range">
+     * elements sharing the same DOM position.  The "start" handle sits below
+     * the "end" handle (z-index) so both thumbs are independently grabbable,
+     * including when they overlap at the same value.
+     *
+     * Exposes four $bindable props that +page.svelte reads to filter data:
+     *   yearStart / yearEnd   — inclusive year range (2012–2024)
+     *   monthStart / monthEnd — inclusive month range (1–12)
+     *
+     * Year changes trigger an in-memory re-filter on the frontend (instant).
+     * Month changes require a full server re-download because the month filter
+     * is baked into the DuckDB aggregation — +page.svelte watches for month
+     * changes and calls clearAccum() + loadLayer() when they occur.
+     */
+
     const YEAR_MIN = 2012;
-    const YEAR_MAX = 2024;
-    const YEARS = Array.from({ length: YEAR_MAX - YEAR_MIN + 1 }, (_, i) => YEAR_MIN + i);
+    const YEAR_MAX = 2025;
+    const YEARS  = Array.from({ length: YEAR_MAX - YEAR_MIN + 1 }, (_, i) => YEAR_MIN + i);
     const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 
     let {
@@ -11,12 +29,14 @@
         monthEnd   = $bindable(12),
     } = $props();
 
-    // Fill bar percentages
+    // Derived fill-bar positions as percentages of the track width.
     const yLo = $derived((yearStart  - YEAR_MIN) / (YEAR_MAX - YEAR_MIN) * 100);
     const yHi = $derived((yearEnd    - YEAR_MIN) / (YEAR_MAX - YEAR_MIN) * 100);
     const mLo = $derived((monthStart - 1) / 11 * 100);
     const mHi = $derived((monthEnd   - 1) / 11 * 100);
 
+    // Clamp handlers prevent the start handle from crossing above end (and vice
+    // versa) when the user drags one thumb past the other.
     function clampYearStart() { if (yearStart  > yearEnd)    yearEnd    = yearStart;  }
     function clampYearEnd()   { if (yearEnd    < yearStart)  yearStart  = yearEnd;    }
     function clampMonthStart(){ if (monthStart > monthEnd)   monthEnd   = monthStart; }

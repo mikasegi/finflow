@@ -2,3 +2,4 @@ fastapi
 uvicorn
 ray[default]
 pyarrow
+duckdb

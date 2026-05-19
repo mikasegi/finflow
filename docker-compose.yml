@@ -3,6 +3,7 @@ services:
     build: ./backend
     environment:
       - RAY_ADDRESS=${RAY_ADDRESS}
+      - DATA_VERSION=v2
     ports:
       - "8000:8000"
     restart: always
